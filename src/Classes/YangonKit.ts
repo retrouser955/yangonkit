@@ -1,8 +1,6 @@
 import { CompilerPlugin, CompilerPluginRuntime, Logger, MaybeFalsey, PluginTransformParameters, TransformedResult } from "commandkit";
-import { Project, SyntaxKind } from "ts-morph";
-import { writeFile } from "node:fs/promises"
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { processSlashCommand } from "./Generators";
 
 export interface YangonKitOptions {
     /**
@@ -12,6 +10,8 @@ export interface YangonKitOptions {
     convertToSnake?: boolean
 }
 
+const HIERARCHICAL_DIRECTORY = /^(\[[^[\]]+\]|\{[^{}]+\})$/;
+
 export class YangonKit extends CompilerPlugin<YangonKitOptions> {
     public readonly name = "com.retrouser955.commadkit.yangonkit";
 
@@ -19,7 +19,7 @@ export class YangonKit extends CompilerPlugin<YangonKitOptions> {
         Logger.info("YangonKit Activated");
         ctx.registerTemplate("command", async (args) => {
             const namePlain = args.splice(0, 1)[0];
-            if(!namePlain) throw new Error("name is required.")
+            if (!namePlain) throw new Error("name is required.")
 
             const nameArr = namePlain.split("/");
 
@@ -48,9 +48,13 @@ export class YangonKit extends CompilerPlugin<YangonKitOptions> {
         const { code, id } = params;
 
         // no transformation on non command files
-        const pathSegs = id.split(path.sep);
-        if (!pathSegs.includes("commands")) return;
+        const pathSegments = id.split(path.sep);
+        if (!pathSegments.includes("commands")) return;
         Logger.info(`[YANGON KIT]: Generating code for: ${id}`);
+
+        // Loaded lazily so importing the runtime plugin does not pull in ts-morph.
+        const { Project } = await import("ts-morph");
+        const { analyzeCommandFile, processCommandFile } = await import("./Generators");
 
         const project = new Project({
             skipAddingFilesFromTsConfig: true,
@@ -61,40 +65,33 @@ export class YangonKit extends CompilerPlugin<YangonKitOptions> {
             overwrite: true
         });
 
-        // enforce 1 command per file
-        const labels = source.getChildrenOfKind(SyntaxKind.LabeledStatement);
-        if(labels.length > 1) throw new Error("Multiple Labels found. Please ensure there are only 1 $: SlashCommand per file.");
-
-        const label = labels.at(0)
+        const ir = analyzeCommandFile(source);
 
         // if there are no labels, just ignore the file.
-        if(!label) {
+        if (!ir) {
             Logger.info("No labels found for file.");
             return;
         }
 
-        if(label.getLabel().getText() !== "$") return;
+        const hasSubcommands = ir.subcommands.length > 0 || ir.groups.length > 0;
 
-        const neighbor = label.getNextSibling((node) => node.isKind(SyntaxKind.FunctionDeclaration));
+        if (hasSubcommands) {
+            const directorySegments = pathSegments.slice(0, -1);
+            const insideHierarchy = directorySegments.some((segment) => HIERARCHICAL_DIRECTORY.test(segment));
 
-        if (!neighbor) throw new Error("Nearest neighbor not a function.");
-
-        const commandMacro = label.getDescendantsOfKind(SyntaxKind.CallExpression)[0];
-
-        const name = commandMacro.getExpression().getText();
-
-        // TODO: Add support for sub commands
-        if (!['SlashCommand'].includes(name)) return;
-
-        let result: string | undefined = undefined;
-
-        if(name === "SlashCommand") {
-            result = processSlashCommand(source, neighbor, commandMacro, label, this.options);
+            if (insideHierarchy || /\.subcommand\.[^./\\]+$/.test(path.basename(id))) {
+                throw new Error(
+                    "$: SubCommand() and $: SubCommandGroup() are only supported in flat command files " +
+                    "(src/app/commands/<command>.ts), not inside [command]/ or {group}/ directories.",
+                );
+            }
         }
+
+        const result = processCommandFile(source, ir, this.options, path.parse(id).name);
 
         Logger.info(`[YANGON KIT]: Finished code for: ${id}`);
 
-        if(result) return {
+        if (result) return {
             code: result
         }
     }

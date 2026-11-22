@@ -3200,6 +3200,9 @@ __metadata:
     typescript: "npm:^5.9.3"
     vite: "npm:^8.3.6"
     vitest: "npm:^5.1.0"
+  peerDependencies:
+    commandkit: ">=1.2.6 <2"
+    discord.js: ^14.0.0
   languageName: unknown
   linkType: soft
 

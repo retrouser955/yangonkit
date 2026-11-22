@@ -7,8 +7,6 @@ export const OPTION_TYPES_MAP = {
     'Number': "getNumber",
     'Role': "getRole",
     'String': "getString",
-    'Subcommand': "getSubcommand",
-    'SubcommandGroup': "getSubcommandGroup",
     'User': "getUser"
 } as const;
 

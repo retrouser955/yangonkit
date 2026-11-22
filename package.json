@@ -1,7 +1,7 @@
 {
   "name": "yangonkit",
   "main": "dist/index.js",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "YangonKit is a compiler plugin for CommandKit that introduce a whole new template to CommandKit.",
   "packageManager": "yarn@4.6.0",
   "scripts": {
@@ -15,6 +15,10 @@
     "typescript": "^5.9.3",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "commandkit": ">=1.2.6 <2",
+    "discord.js": "^14.0.0"
   },
   "dependencies": {
     "ts-morph": "^27.0.2"
