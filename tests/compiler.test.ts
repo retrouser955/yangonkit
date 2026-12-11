@@ -473,4 +473,26 @@ export function second({ interaction }: ChatInputCommandContext) {
         expect(output).toContain("autocomplete: true");
         expect(output).not.toContain("slice(4, -2)");
     });
+
+    it("should respond with choices returned by an autocomplete handler", async () => {
+        const code = `
+$: SlashCommand("Root autocomplete")
+export default function rootac({ interaction }: ChatInputCommandContext) {
+    const value = $param(ApplicationCommandOptionType.String, {
+        description: "value",
+        autocomplete: async () => [
+            { name: "one", value: "1" },
+        ]
+    });
+}
+`.trim();
+
+        const result = await transform(yangonKit, code, path.join("commands", "rootac.ts"));
+        const output = codeOf(result);
+
+        expect(output).toContain("const __yk_choices = await __yk_auto_root_0(__yk_ctx)");
+        expect(output).toContain("Array.isArray(__yk_choices)");
+        expect(output).toContain("!__yk_ctx.interaction.responded");
+        expect(output).toContain("await __yk_ctx.interaction.respond(__yk_choices)");
+    });
 });

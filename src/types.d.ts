@@ -28,7 +28,7 @@ type KitOptions = ExtractArrayType<RESTPostAPIChatInputApplicationCommandsJSONBo
 
 type KitOptionsParsed<T extends ParamType> = Omit<Extract<KitOptions, {
     type: T
-}>, "type" | "name" | "required">
+}>, "type" | "name" | "required" | "autocomplete">
 
 type MaybePromise<T> = T | Promise<T>;
 

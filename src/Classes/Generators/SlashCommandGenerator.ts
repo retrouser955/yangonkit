@@ -633,9 +633,23 @@ function emitAutocomplete(source: SourceFile, autocompletes: AutocompleteEntry[]
 
                         checks.push(`__yk_focused === ${JSON.stringify(autocomplete.optionName)}`);
 
-                        writer.writeLine(
-                            `if (${checks.join(" && ")}) return ${autocomplete.handlerName}(__yk_ctx);`,
-                        );
+                        writer.writeLine(`if (${checks.join(" && ")}) {`);
+                        writer.indent(() => {
+                            writer.writeLine(
+                                `const __yk_choices = await ${autocomplete.handlerName}(__yk_ctx);`,
+                            );
+                            writer.writeLine(
+                                "if (Array.isArray(__yk_choices) && !__yk_ctx.interaction.responded) {",
+                            );
+                            writer.indent(() => {
+                                writer.writeLine(
+                                    "await __yk_ctx.interaction.respond(__yk_choices);",
+                                );
+                            });
+                            writer.writeLine("}");
+                            writer.writeLine("return __yk_choices;");
+                        });
+                        writer.writeLine("}");
                     }
                 });
                 writer.write("}");
